@@ -11,14 +11,15 @@ import math
 class FrontierExplorer(Node):
     def __init__(self):
         super().__init__('frontier_explorer')
+        self.robot_namespace = self.get_namespace().strip('/')
         self.map_sub = self.create_subscription(OccupancyGrid, '/map', self.map_callback, 10)
-        self.odom_sub = self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
-        self.pause_sub = self.create_subscription(Bool, '/pause_exploration', self.pause_callback, 10)
+        self.odom_sub = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
+        self.pause_sub = self.create_subscription(Bool, 'pause_exploration', self.pause_callback, 10)
         
         self.nav_client = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         
-        self.clear_global_client = self.create_client(Empty, '/global_costmap/clear_entire_global_costmap')
-        self.clear_local_client = self.create_client(Empty, '/local_costmap/clear_entire_local_costmap')
+        self.clear_global_client = self.create_client(Empty, 'global_costmap/clear_entirely_global_costmap')
+        self.clear_local_client = self.create_client(Empty, 'local_costmap/clear_entirely_local_costmap')
         
         self.latest_map = None
         self.is_navigating = False

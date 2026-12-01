@@ -22,9 +22,9 @@ class AIDetectorNode(Node):
         self.robot_y = 0.0
         self.robot_yaw = 0.0
         
-        self.create_subscription(CameraInfo, '/camera/camera_info', self.info_callback, qos_profile_sensor_data)
-        self.create_subscription(Image, '/camera/image_raw', self.rgb_callback, qos_profile_sensor_data)
-        self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
+        self.create_subscription(CameraInfo, 'camera/camera_info', self.info_callback, qos_profile_sensor_data)
+        self.create_subscription(Image, 'camera/image_raw', self.rgb_callback, qos_profile_sensor_data)
+        self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
         
         self.human_pub = self.create_publisher(Point, '/human_detected', 10)
         self.get_logger().info('Proximity Vision Active. Scanning for close humans...')

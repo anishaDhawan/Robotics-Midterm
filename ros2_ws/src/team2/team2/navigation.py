@@ -12,12 +12,12 @@ import math
 class NavigationController(Node):
     def __init__(self):
         super().__init__('navigation_controller')
-        self._status_pub = self.create_publisher(Status, '/status', 10)
-        self._pause_pub = self.create_publisher(Bool, '/pause_exploration', 10)
+        self._status_pub = self.create_publisher(Status, 'status', 10)
+        self._pause_pub = self.create_publisher(Bool, 'pause_exploration', 10)
 
         self.create_subscription(PointStamped, '/goal1', self.goal1_callback, 10)
         self.create_subscription(PointStamped, '/goal2', self.goal2_callback, 10)
-        self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
+        self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
         self.create_subscription(Point, '/human_detected', self.human_detected_callback, 10)
 
         self.nav_client = ActionClient(self, NavigateToPose, 'navigate_to_pose')

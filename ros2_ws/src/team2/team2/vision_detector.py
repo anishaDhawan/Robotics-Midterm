@@ -16,11 +16,11 @@ class VisionDetectorNode(Node):
         super().__init__('vision_detector_node')
         self.bridge = CvBridge()
         
-        self.create_subscription(Image, '/camera/image_raw', self.image_callback, 10)
-        self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
+        self.create_subscription(Image, 'camera/image_raw', self.image_callback, 10)
+        self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
         
-        self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
-        self.status_pub = self.create_publisher(Status, '/status', 10)
+        self.cmd_pub = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.status_pub = self.create_publisher(Status, 'status', 10)
         
         self.current_pose = None
         self.human_found = False

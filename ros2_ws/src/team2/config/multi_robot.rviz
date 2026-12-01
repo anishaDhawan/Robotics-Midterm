@@ -1,0 +1,57 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Fixed Frame: map
+    Frame Rate: 10
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Merged map
+      Enabled: true
+      Topic:
+        Value: /map
+        Reliability Policy: Reliable
+        Durability Policy: Transient Local
+      Alpha: 0.8
+    - Class: rviz_default_plugins/LaserScan
+      Name: waffle1 scan
+      Enabled: true
+      Topic:
+        Value: /waffle1/scan
+        Reliability Policy: Best Effort
+      Size (m): 0.04
+      Color: 255; 80; 80
+      Color Transformer: FlatColor
+    - Class: rviz_default_plugins/LaserScan
+      Name: waffle2 scan
+      Enabled: true
+      Topic:
+        Value: /waffle2/scan
+        Reliability Policy: Best Effort
+      Size (m): 0.04
+      Color: 80; 160; 255
+      Color Transformer: FlatColor
+    - Class: rviz_default_plugins/Path
+      Name: waffle1 plan
+      Enabled: true
+      Topic:
+        Value: /waffle1/plan
+      Color: 255; 80; 80
+    - Class: rviz_default_plugins/Path
+      Name: waffle2 plan
+      Enabled: true
+      Topic:
+        Value: /waffle2/plan
+      Color: 80; 160; 255
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: false
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 40
+      X: -2
+      Y: 2

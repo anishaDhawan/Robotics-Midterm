@@ -28,7 +28,11 @@ setup(
         'console_scripts': [
             'navigation = team2.navigation:main',
             'human_location = team2.human_location:main',
-            'explore = team2.explore_node:main', # Maps 'explore' to explore_node.py
+            'explore = team2.explore_node:main', # Maps 'explore' to explore_node.py,
+            'bt_robot = team2.bt_robot:main',
+	        'victim_detector = team2.victim_detector:main',
+	        'map_merger = team2.map_merger:main',
+            'mission_monitor = team2.mission_monitor:main'
         ],
     },
 )
