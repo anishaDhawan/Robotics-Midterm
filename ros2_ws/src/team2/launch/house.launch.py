@@ -33,7 +33,8 @@ def generate_launch_description():
     x_pose = LaunchConfiguration('x_pose', default='-2.0')
     y_pose = LaunchConfiguration('y_pose', default='-0.5')
 
-    world = '/home/jia/Documents/ros2_ws/src/Robotics-Midterm/ros2_ws/src/team2/launch/turtlebot3_house_with_human.world'
+    # house + human world shipped inside this package (installed by setup.py)
+    world = os.path.join(get_package_share_directory('team2'), 'worlds', 'turtlebot3_house_with_human.world')
 
     gzserver_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(

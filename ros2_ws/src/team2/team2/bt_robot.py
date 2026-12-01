@@ -1,11 +1,28 @@
 #!/usr/bin/env python3
-"""Behavior-tree brain for ONE TurtleBot3. Launch once per robot inside its namespace.
+"""Behavior-tree brain for ONE TurtleBot3 (py_trees_ros). Launch once per robot inside its namespace.
 
-Tree (reactive; higher branches preempt lower ones):
-  Root (Selector)
-   |- MissionDone   : both robots confirmed -> Idle
-   |- ConfirmVictim : victim known -> (InRange -> Hold) else NavigateToVictim
-   |- Search        : ExploreFrontier (merged map, multi-robot aware) else Spin
+Both robots run the SAME tree; they only differ in namespace / `other_ns`. They never share a
+blackboard: everything between robots goes over ROS topics (/victim_report, /victim_confirmed,
+/<ns>/exploration_goal), exactly like the BT-Playground assignment.
+
+  Root  [Selector, reactive: re-checked every tick, higher branch pre-empts lower]
+  |-- MissionComplete [Sequence]
+  |     |-- BothConfirmed?                 /victim_confirmed has both robot names
+  |     `-- Stop                           zero velocity, RUNNING
+  |-- ConfirmVictim [Sequence]             (the "call the other robot" behaviour)
+  |     |-- VictimKnown?                   any robot published /victim_report
+  |     `-- ApproachOrHold [Selector]
+  |           |-- AtVictim [Sequence]
+  |           |     |-- WithinRange?       <= confirm_range of the estimate (latched)
+  |           |     `-- HoldAndBroadcast   publish /victim_confirmed, rate-limited to 1 Hz (cooldown)
+  |           `-- NavigateToVictim         Nav2 goal at a standoff point; per-attempt deadline, retries
+  |                                        from other angles
+  `-- Search [Selector]
+        |-- Timeout(45 s)
+        |     `-- ExploreFrontier          best frontier on the MERGED map, avoiding the other robot's goal
+        `-- SpinScan                       no map / no frontier yet: rotate (also lets the camera look around)
+
+`render_bt` (ros2 run team2 render_bt) writes the picture of this tree to docs/.
 """
 import json
 import math
@@ -127,7 +144,7 @@ class Condition(py_trees.behaviour.Behaviour):
 
 class Idle(py_trees.behaviour.Behaviour):
     def __init__(self, ctx):
-        super().__init__('Idle')
+        super().__init__('Stop')
         self.ctx = ctx
 
     def initialise(self):
@@ -140,7 +157,7 @@ class Idle(py_trees.behaviour.Behaviour):
 class Spin(py_trees.behaviour.Behaviour):
     """Fallback when there is no map / no frontier: rotate in place (also scans for the victim)."""
     def __init__(self, ctx):
-        super().__init__('Spin')
+        super().__init__('SpinScan')
         self.ctx = ctx
 
     def update(self):
@@ -228,8 +245,11 @@ class ExploreFrontier(NavBase):
 
     def terminate(self, new_status):
         super().terminate(new_status)
+        if new_status == Status.INVALID and self.target is not None:   # Timeout fired / pre-empted
+            self.blacklist.append((*self.target, self.ctx.now()))
         self.target = None
-        self.ctx.publish_goal(None)
+        if self.ctx is not None:
+            self.ctx.publish_goal(None)
 
     def _ranked_frontiers(self, pose, now):
         ctx = self.ctx
@@ -295,15 +315,17 @@ class ExploreFrontier(NavBase):
 # --------------------------------------------------------------------------- #
 class NavigateToVictim(NavBase):
     """Go to a standoff point near the (possibly refined) victim estimate; retry from other angles on failure."""
+    ATTEMPT_S = 40.0            # give up on one standoff point after this long and try another angle
+
     def __init__(self, ctx):
         super().__init__('NavigateToVictim', ctx)
         self.bb = self.attach_blackboard_client(name='NavigateToVictim')
         self.bb.register_key(key='victim', access=Access.READ)
-        self.base_angle, self.attempt, self.last_v = None, 0, None
+        self.base_angle, self.attempt, self.last_v, self.t_sent = None, 0, None, 0.0
 
     def initialise(self):
         self._reset()
-        self.base_angle, self.attempt, self.last_v = None, 0, None
+        self.base_angle, self.attempt, self.last_v, self.t_sent = None, 0, None, 0.0
 
     def _goal(self, v):
         a = self.base_angle + ((self.attempt + 1) // 2) * 0.8 * (1 if self.attempt % 2 else -1)
@@ -321,7 +343,9 @@ class NavigateToVictim(NavBase):
         need_send = self.send_future is None or moved
         if not need_send:
             st = self.poll()
-            if st == Status.FAILURE:
+            if st == Status.FAILURE or (st == Status.RUNNING
+                                        and self.ctx.now() - self.t_sent > self.ATTEMPT_S):
+                self.cancel()
                 self.attempt += 1
                 need_send = True
             else:
@@ -330,6 +354,7 @@ class NavigateToVictim(NavBase):
             self.cancel()
         if self.send(*self._goal(v)):
             self.last_v = (v['x'], v['y'])
+            self.t_sent = self.ctx.now()
             self.ctx.node.get_logger().info(
                 f"[confirm] heading to victim at ({v['x']:.2f}, {v['y']:.2f}), attempt {self.attempt}")
         return Status.RUNNING
@@ -337,10 +362,10 @@ class NavigateToVictim(NavBase):
 
 class WithinRange(py_trees.behaviour.Behaviour):
     def __init__(self, ctx):
-        super().__init__('WithinRange')
+        super().__init__('WithinRange?')
         self.ctx = ctx
         self.latched = False
-        self.bb = self.attach_blackboard_client(name='WithinRange')
+        self.bb = self.attach_blackboard_client(name='WithinRange?')
         self.bb.register_key(key='victim', access=Access.READ)
 
     def update(self):
@@ -358,7 +383,7 @@ class WithinRange(py_trees.behaviour.Behaviour):
 class Hold(py_trees.behaviour.Behaviour):
     """Stay put and announce confirmation (re-published at 1 Hz, latched)."""
     def __init__(self, ctx):
-        super().__init__('HoldAndConfirm')
+        super().__init__('HoldAndBroadcast')
         self.ctx, self.last = ctx, -1e9
 
     def initialise(self):
@@ -384,18 +409,36 @@ def _composite(cls, name, children):
 
 
 def build_tree(ctx):
+    """Same tree for both robots (see module docstring). ctx=None is allowed for rendering only."""
     S, F = py_trees.composites.Sequence, py_trees.composites.Selector
+    explore = py_trees.decorators.Timeout(name='Timeout(45s)', child=ExploreFrontier(ctx), duration=45.0)
     return _composite(F, 'Root', [
-        _composite(S, 'MissionDone', [
-            Condition('BothConfirmed', ['confirmed'], lambda bb: len(bb.confirmed) >= 2),
+        _composite(S, 'MissionComplete', [
+            Condition('BothConfirmed?', ['confirmed'], lambda bb: len(bb.confirmed) >= 2),
             Idle(ctx)]),
         _composite(S, 'ConfirmVictim', [
-            Condition('VictimKnown', ['victim'], lambda bb: bb.victim is not None),
+            Condition('VictimKnown?', ['victim'], lambda bb: bb.victim is not None),
             _composite(F, 'ApproachOrHold', [
-                _composite(S, 'InRangeHold', [WithinRange(ctx), Hold(ctx)]),
+                _composite(S, 'AtVictim', [WithinRange(ctx), Hold(ctx)]),
                 NavigateToVictim(ctx)])]),
-        _composite(F, 'Search', [ExploreFrontier(ctx), Spin(ctx)]),
+        _composite(F, 'Search', [explore, Spin(ctx)]),
     ])
+
+
+def render(directory='docs'):
+    """Write docs/bt_robot.{dot,png,svg}: the tree both waffles run."""
+    import os
+    os.makedirs(directory, exist_ok=True)
+    root = build_tree(None)
+    py_trees.display.render_dot_tree(root, name='bt_robot', target_directory=directory,
+                                     with_blackboard_variables=False)
+    print(py_trees.display.unicode_tree(root))
+    print(f'written to {os.path.abspath(directory)}/bt_robot.png')
+
+
+def render_main():
+    import sys
+    render(sys.argv[1] if len(sys.argv) > 1 else 'docs')
 
 
 class RobotBT(Node):

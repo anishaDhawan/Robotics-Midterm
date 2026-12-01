@@ -1,0 +1,35 @@
+digraph pastafarianism {
+ordering=out;
+graph [fontname="times-roman"];
+node [fontname="times-roman"];
+edge [fontname="times-roman"];
+Root [label=Root, shape=octagon, style=filled, fillcolor=cyan, fontsize=9, fontcolor=black];
+MissionComplete [label=MissionComplete, shape=box, style=filled, fillcolor=orange, fontsize=9, fontcolor=black];
+Root -> MissionComplete;
+"BothConfirmed?" [label="BothConfirmed?", shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+MissionComplete -> "BothConfirmed?";
+Stop [label=Stop, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+MissionComplete -> Stop;
+ConfirmVictim [label=ConfirmVictim, shape=box, style=filled, fillcolor=orange, fontsize=9, fontcolor=black];
+Root -> ConfirmVictim;
+"VictimKnown?" [label="VictimKnown?", shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+ConfirmVictim -> "VictimKnown?";
+ApproachOrHold [label=ApproachOrHold, shape=octagon, style=filled, fillcolor=cyan, fontsize=9, fontcolor=black];
+ConfirmVictim -> ApproachOrHold;
+AtVictim [label=AtVictim, shape=box, style=filled, fillcolor=orange, fontsize=9, fontcolor=black];
+ApproachOrHold -> AtVictim;
+"WithinRange?" [label="WithinRange?", shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+AtVictim -> "WithinRange?";
+HoldAndBroadcast [label=HoldAndBroadcast, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+AtVictim -> HoldAndBroadcast;
+NavigateToVictim [label=NavigateToVictim, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+ApproachOrHold -> NavigateToVictim;
+Search [label=Search, shape=octagon, style=filled, fillcolor=cyan, fontsize=9, fontcolor=black];
+Root -> Search;
+"Timeout(45s)" [label="Timeout(45s)", shape=ellipse, style=filled, fillcolor=ghostwhite, fontsize=9, fontcolor=black];
+Search -> "Timeout(45s)";
+ExploreFrontier [label=ExploreFrontier, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+"Timeout(45s)" -> ExploreFrontier;
+SpinScan [label=SpinScan, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+Search -> SpinScan;
+}
